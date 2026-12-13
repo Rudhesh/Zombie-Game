@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Zombie Jeep Shooter | Driving Prototype</title>
+</head>
+<body>
+  <canvas id="game" aria-label="3D jeep driving game"></canvas>
+  <section id="hud" aria-label="Driving status">
+    <strong>CHECKPOINT RUN</strong>
+    <div id="readout"></div>
+    <small>A/D or ←/→: steer · W: boost · S: brake · C: camera</small>
+  </section>
+  <div id="finish" hidden>
+    <section>
+      <h1>Checkpoint reached</h1>
+      <p>Driving test complete.</p>
+      <button id="restart">Drive again</button>
+    </section>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
