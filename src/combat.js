@@ -40,7 +40,7 @@ export function createEffects(scene) {
 
   for (const p of state.smoke) {
     p.m.material = new THREE.MeshBasicMaterial({
-      color: 0x99918a,
+      color: 0x554f4b,
       transparent: true,
       depthWrite: false,
     });
@@ -70,7 +70,9 @@ export function updateEffects(dt) {
   state.recoil *= Math.exp(-18 * dt);
   state.shake *= Math.exp(-12 * dt);
   state.slide.position.z = -state.recoil;
+  state.fpSlide.position.z = -state.recoil;
   state.flash.visible = (state.flashClock -= dt) > 0;
+  state.fpFlash.visible = state.flash.visible;
 
   for (const t of state.beams) {
     if (!t.m.visible) continue;
@@ -117,9 +119,11 @@ export function updateAim(camera) {
   }
   state.mount.lookAt(aim);
   state.mount.updateWorldMatrix(true, true);
+  state.fpMount.lookAt(aim);
+  state.fpMount.updateWorldMatrix(true, true);
   state.laser.m.visible = state.mode === 'play' && state.selected === 2 && state.zoom;
   if (state.laser.m.visible) {
-    state.muzzle.getWorldPosition(origin);
+    (state.view === 2 ? state.fpMuzzle : state.muzzle).getWorldPosition(origin);
     drawLine(state.laser, origin, aim);
   }
 }
@@ -158,6 +162,7 @@ export function equip(i) {
   state.firing = state.tapped = state.zoom = false;
   if (state.laser) state.laser.m.visible = false;
   state.barrel.scale.x = state.barrel.scale.y = [.10, .18, .075, .26][state.selected];
+  state.fpBarrel.scale.x = state.fpBarrel.scale.y = [.055, .09, .04, .13][state.selected];
   slots.forEach((s, j) => {
     if (j === state.selected) s.setAttribute('aria-current', 'true');
     else s.removeAttribute('aria-current');
@@ -175,9 +180,11 @@ function shoot() {
   const selected = state.selected;
   const w = WEAPONS[selected];
   const s = state.ammo[selected];
-  state.muzzle.getWorldPosition(origin);
+  const muzzle = state.view === 2 ? state.fpMuzzle : state.muzzle;
+  const mount = state.view === 2 ? state.fpMount : state.mount;
+  muzzle.getWorldPosition(origin);
   forward.subVectors(aim, origin);
-  if (forward.lengthSq() < 1e-6) state.mount.getWorldDirection(forward);
+  if (forward.lengthSq() < 1e-6) mount.getWorldDirection(forward);
   forward.normalize();
 
   if (selected === 3) {
@@ -225,8 +232,9 @@ function shoot() {
   }
 
   const size = [.16, .29, .22, .34][selected];
-  state.flash.scale.set(size, size, 2 * size);
-  state.flash.visible = true;
+  const flash = state.view === 2 ? state.fpFlash : state.flash;
+  flash.scale.set(size, size, 2 * size);
+  flash.visible = true;
   state.flashClock = .04;
   state.recoil = w.kick;
   state.shake = Math.max(state.shake, w.kick * .28);

@@ -1,14 +1,25 @@
 // World / environment module - stage construction, building destruction, and explosions
 import * as THREE from 'three';
 import { ROAD, BLAST_RADIUS, WEAPONS, V, lerp, random, STAGES } from '../config/constants.js';
-import { box, group, mesh, batch, material, glow, take, cube, oct, hiddenMatrix } from '../render.js';
+import { box, group, mesh, batch, material, glow, take, cube, oct, tire, sphere, hiddenMatrix } from '../render.js';
 import { state } from '../state.js';
 import { sound } from '../audio.js';
 import { person } from '../entities/jeep.js';
 import { damageEnemy } from '../entities/zombies.js';
-import { sky, sun } from '../core/renderer.js';
+import { sky, sun, followSun } from '../core/renderer.js';
 
 const dust = V();
+const hazardFlame = new THREE.ConeGeometry(1, 1, 6);
+const hazardCoreMaterial = new THREE.MeshBasicMaterial({ color: 0xffd06a });
+
+function addHazardFlame(scenery, hazard, x, y, z, width, height) {
+  const outer = mesh(scenery, hazardFlame, state.amber, x, y, z, width, height, width);
+  const inner = mesh(scenery, hazardFlame, hazardCoreMaterial, x, y - .12, z - .02, width * .48, height * .58, width * .48);
+  hazard.flames.push(
+    { mesh: outer, width, height, phase: random(0, Math.PI * 2) },
+    { mesh: inner, width: width * .48, height: height * .58, phase: random(0, Math.PI * 2) }
+  );
+}
 
 export function puff(list, p, size, life) {
   const e = take(list);
@@ -35,6 +46,9 @@ export function buildStage(scene, sun) {
   state.scenery = scenery;
   state.towers = [];
   state.obstacles = [];
+  state.hazards = [];
+  state.hazardLights = [];
+  state.hazardLightTargets = [];
   state.survivors = [];
 
   const stage = state.stage;
@@ -55,7 +69,7 @@ export function buildStage(scene, sun) {
 
   scene.background.setHex(stage.sky);
   scene.fog.color.setHex(stage.sky);
-  scene.fog.density = stage.fog;
+  scene.fog.density = stage.fog * .72;
   sun.color.setHex(stage.light);
 
   // Per-stage sky dome gradient
@@ -65,16 +79,15 @@ export function buildStage(scene, sun) {
   const hemi = scene.children.find(c => c instanceof THREE.HemisphereLight);
   if (hemi) {
     hemi.color.setHex(stage.light);
-    hemi.groundColor.setHex(stage.sky);
-    hemi.intensity = 1.7;
+    hemi.groundColor.setHex(new THREE.Color(stage.sky).lerp(new THREE.Color(0x343b47), .55));
+    hemi.intensity = 1.4;
   }
 
-  // Sun shadow camera follows jeep
   const jeepPos = state.jeep ? state.jeep.position : state.baseCamera;
-  sun.shadow.camera.position.set(jeepPos.x + 20, 35, jeepPos.z - 20);
-  sun.shadow.camera.updateProjectionMatrix();
+  followSun(jeepPos);
 
-  box(scenery, 0x303235, 0, -.08, -len / 2, ROAD, .16, len + 150);
+  const asphalt = box(scenery, 0x303235, 0, -.08, -len / 2, ROAD, .16, len + 150);
+  asphalt.receiveShadow = true;
   if (stageIndex === 1) {
     for (const [a, b] of [[-75, len * .28], [len * .73, len + 75]]) {
       box(scenery, 0x555148, 0, -.25, -(a + b) / 2, 174, .3, b - a);
@@ -198,23 +211,55 @@ export function buildStage(scene, sun) {
   batch(scenery, 0x8e887c, sidewalks);
   state.wallBatch = batch(scenery, stage.wall, walls);
   state.windowBatch = batch(scenery, 0x30363b, windows);
+  state.wallBatch.castShadow = true;
+  state.wallBatch.receiveShadow = true;
+  state.windowBatch.receiveShadow = true;
   state.buildingBatches = [
     { key: 'windowLights', mesh: batch(scenery, 0xb89c62, windowLights) },
     { key: 'buildingTrim', mesh: batch(scenery, trimColor, buildingTrim) },
     { key: 'roofProps', mesh: batch(scenery, 0x77766f, roofProps) },
     { key: 'balconies', mesh: batch(scenery, 0x4e504d, balconies) },
   ];
+  for (const detail of state.buildingBatches) detail.mesh.receiveShadow = true;
 
   for (let i = 0; i < stage.obstacles; i++) {
     const z = -(105 + i * (len - 240) / stage.obstacles + 12 * rng());
     const x = (i % 2 ? -1 : 1) * (2.3 + 3 * rng());
     const half = stageIndex === 1 ? 2.2 : 1.45;
     state.obstacles.push({ x, z, half, used: false });
-    box(scenery, stageIndex === 2 ? 0x8a867b : 0x4b3932, x, .54, z, half * 2, 1.08, stageIndex === 1 ? 3 : 2.2);
-    if (stageIndex !== 2) {
-      box(scenery, 0x342e2c, x, 1.13, z - .35, half * 1.5, .6, 1.15);
-      mesh(scenery, oct, state.amber, x + .4, 1.52, z + .20, .35, .7, .4);
+    const burning = stageIndex !== 2;
+    const hazard = { x, z, flames: [], phase: random(0, 6), smokeClock: random(0, .35) };
+    const frameColor = stageIndex === 2 ? 0x686b68 : 0x4b3932;
+    const beamColor = stageIndex === 2 ? 0x858982 : 0x393d3b;
+    box(scenery, frameColor, x, .42, z, half * 1.9, .72, .42);
+    box(scenery, beamColor, x, 1.02, z - .08, half * 2, .18, .24);
+    for (let stripe = 0; stripe < Math.floor(half * 2 / .62); stripe++) {
+      const offset = -half + .32 + stripe * .62;
+      box(scenery, stageIndex === 2 ? 0xc3b995 : 0xd0a847, x + offset, 1.02, z - .21, .3, .19, .035)
+        .rotation.y = stripe % 2 ? -.42 : .42;
     }
+    for (const side of [-1, 1]) {
+      const leg = box(scenery, 0x292c2b, x + side * half * .65, .49, z + .05, .13, 1.02, .14);
+      leg.rotation.z = side * -.14;
+      mesh(scenery, sphere, material(0x75624f, .95), x + side * half * .37, .22, z + .52, .48, .3, .42);
+    }
+    const tireX = x + (x > 0 ? -1 : 1) * half * .42;
+    mesh(scenery, tire, material(0x252725, .96), tireX, .43, z + .95, .88, .88, .88);
+    mesh(scenery, oct, material(0x343330, .95), x - .24, .26, z - .62, .4, .27, .38);
+    mesh(scenery, oct, material(0x51483c, .94), x + .42, .2, z - .48, .28, .2, .3);
+    if (burning) {
+      addHazardFlame(scenery, hazard, x - .38, 1.48, z + .12, .29, .72);
+      addHazardFlame(scenery, hazard, x + .42, 1.37, z - .22, .23, .56);
+      state.hazards.push(hazard);
+    }
+  }
+
+  for (let i = 0; i < Math.min(3, state.hazards.length); i++) {
+    const light = new THREE.PointLight(0xff8b43, 0, 9, 2);
+    light.castShadow = false;
+    scenery.add(light);
+    state.hazardLights.push(light);
+    state.hazardLightTargets.push(-1);
   }
 
   state.gate = group(scenery, 0, 0, -len);
@@ -227,6 +272,57 @@ export function buildStage(scene, sun) {
     const hand = group(civilian, .32, .18, 0);
     box(hand, 0xa8896a, 0, .22, 0, .14, .46, .15);
     state.survivors.push(hand);
+  }
+}
+
+export function updateHazards(dt) {
+  const jeep = state.jeep.position;
+  for (const hazard of state.hazards) {
+    hazard.phase += dt;
+    for (const flame of hazard.flames) {
+      const flicker = Math.sin(hazard.phase * 11 + flame.phase);
+      flame.mesh.scale.set(
+        flame.width * (1 + flicker * .09),
+        flame.height * (1 + flicker * .12),
+        flame.width * (1 + flicker * .09)
+      );
+      flame.mesh.rotation.y += dt * .7;
+    }
+
+    hazard.smokeClock -= dt;
+    const dx = jeep.x - hazard.x;
+    const dz = jeep.z - hazard.z;
+    if (Math.abs(dz) < 80 && dx * dx + dz * dz < 6400 && hazard.smokeClock <= 0) {
+      dust.set(hazard.x + .25, 1.85, hazard.z);
+      puff(state.smoke, dust, .2, 1.1);
+      hazard.smokeClock = random(.2, .34);
+    }
+  }
+
+  state.hazardLightTargets.fill(-1);
+  for (let slot = 0; slot < state.hazardLights.length; slot++) {
+    const light = state.hazardLights[slot];
+    let bestIndex = -1;
+    let bestDistance = 36 * 36;
+    for (let i = 0; i < state.hazards.length; i++) {
+      if (state.hazardLightTargets.indexOf(i) !== -1) continue;
+      const hazard = state.hazards[i];
+      const dx = jeep.x - hazard.x;
+      const dz = jeep.z - hazard.z;
+      const distance = dx * dx + dz * dz;
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        bestIndex = i;
+      }
+    }
+    state.hazardLightTargets[slot] = bestIndex;
+    if (bestIndex < 0) {
+      light.intensity = 0;
+      continue;
+    }
+    const hazard = state.hazards[bestIndex];
+    light.position.set(hazard.x, 1.35, hazard.z);
+    light.intensity = 1.15 + .35 * Math.sin(hazard.phase * 13);
   }
 }
 

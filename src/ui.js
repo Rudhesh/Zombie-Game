@@ -27,7 +27,7 @@ export function setMode(next) {
 
 export function screen(title, text) {
   panel.replaceChildren();
-  const section = dom(panel, 'section');
+  const section = dom(panel, 'section', '', 'zz-screen');
   dom(section, 'h1', title);
   dom(section, 'p', text);
   panel.hidden = false;
@@ -56,7 +56,8 @@ export function updateHud() {
   const fraction = state.health / maxHealth();
   healthLabel.textContent = `Health ${Math.ceil(state.health)}/${maxHealth()}${fraction < .3 ? ' · LOW' : ''}`;
   healthFill.style.transform = `scaleX(${fraction})`;
-  healthFill.style.background = fraction < .3 ? '#ef534d' : fraction < .6 ? '#f2a24b' : '#66cc73';
+  healthLabel.style.color = fraction < .3 ? '#ef6a60' : '#f0bf67';
+  healthFill.style.background = fraction < .3 ? '#ef534d' : fraction < .6 ? '#e38a43' : '#d89c49';
 
   const pulse = state.mode === 'play' && fraction < .3
     ? (reducedMotion ? .17 : .18 + .1 * Math.sin(state.elapsed * 5))

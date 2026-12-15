@@ -3,10 +3,9 @@ import { take } from '../render.js';
 import { state, body, arena } from '../state.js';
 import { sound } from '../audio.js';
 import { message } from '../ui.js';
-import { createEnemy, activate, fadeEnemy, walk, damagePlayer, initBossEyes } from './zombies.js';
+import { createEnemy, activate, fadeEnemy, walk, damagePlayer } from './zombies.js';
 
 export function createBoss(scene) {
-  initBossEyes();
   state.boss = createEnemy(scene, true);
   return state.boss;
 }
@@ -54,7 +53,6 @@ export function updateBoss(dt) {
     );
     boss.action = 'wait';
     boss.timer = 1.5;
-    for (const e of boss.eyes) e.material = state.bossEyes[state.stageIndex];
     message(`${state.stage.boss} blocks the checkpoint.`, 2.5);
   }
 

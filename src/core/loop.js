@@ -2,10 +2,11 @@
 import { STEP, clamp, lerp } from '../config/constants.js';
 import { notice } from '../dom.js';
 import { state, body } from '../state.js';
-import { renderer, camera, scene, sun } from './renderer.js';
+import { renderer, camera, scene, followSun } from './renderer.js';
 import { updateCamera } from './camera.js';
 import { tick } from '../systems/update.js';
 import { updateEffects, updateWeapons } from '../combat.js';
+import { updateHazards } from '../world/destruction.js';
 import { updateHud } from '../ui.js';
 
 function frame(now) {
@@ -37,9 +38,11 @@ function frame(now) {
   state.baseCamera.z += state.jeep.position.z - z;
   state.focus.x += state.jeep.position.x - x;
   state.focus.z += state.jeep.position.z - z;
+  followSun(state.jeep.position);
 
   if (state.mode === 'play') {
     updateEffects(dt);
+    updateHazards(dt);
     state.titleClock = Math.max(0, state.titleClock - dt);
     if (state.noteClock > 0 && (state.noteClock -= dt) <= 0) notice.textContent = '';
   }
@@ -47,13 +50,6 @@ function frame(now) {
   updateCamera(state.mode === 'pause' ? 0 : dt);
   if (state.mode === 'play') updateWeapons(dt, camera);
   updateHud();
-
-  // Update sun shadow camera to follow jeep
-  if (state.mode === 'play' && state.jeep) {
-    const jeepPos = state.jeep.position;
-    sun.shadow.camera.position.set(jeepPos.x + 20, 35, jeepPos.z - 20);
-    sun.shadow.camera.updateProjectionMatrix();
-  }
 
   renderer.render(scene, camera);
 }

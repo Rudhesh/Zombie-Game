@@ -58,7 +58,7 @@ export function finishStage() {
     'Checkpoint Secured',
     `${state.stage.name} complete. The survivors here are safe.`
   );
-  const wallet = dom(section, 'div');
+  const wallet = dom(section, 'div', '', 'zz-wallet');
   const grid = dom(section, 'div', '', 'zz-shop');
   const next = button(section, 'Continue', () => enterStage(state.stageIndex + 1));
 

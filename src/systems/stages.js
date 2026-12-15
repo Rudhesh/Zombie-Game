@@ -24,6 +24,7 @@ export function resetStage(i) {
   }
 
   state.flash.visible = state.laser.m.visible = false;
+  state.fpFlash.visible = false;
   meshes.length = hits.length = 0;
 
   state.health = maxHealth();
@@ -32,6 +33,7 @@ export function resetStage(i) {
   state.spawnClock = state.noteClock = state.elapsed = state.recoil = state.shake = state.flashClock = 0;
   state.view = state.accumulator = 0;
   state.slide.position.z = 0;
+  state.fpSlide.position.z = 0;
   state.sideSpawn = Math.random() < .5;
   notice.textContent = '';
 
