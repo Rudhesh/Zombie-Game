@@ -59,7 +59,6 @@ export const state = {
   windowBatch: null,
   buildingBatches: [],
   gate: null,
-  survivors: [],
   bossStarted: false,
   bossBeaten: false,
   pickClock: {},

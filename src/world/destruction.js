@@ -4,9 +4,9 @@ import { ROAD, BLAST_RADIUS, WEAPONS, V, lerp, random, STAGES } from '../config/
 import { box, group, mesh, batch, material, glow, take, cube, oct, tire, sphere, hiddenMatrix } from '../render.js';
 import { state } from '../state.js';
 import { sound } from '../audio.js';
-import { person } from '../entities/jeep.js';
 import { damageEnemy } from '../entities/zombies.js';
 import { sky, sun, followSun } from '../core/renderer.js';
+import { buildCheckpoint } from './checkpoint.js';
 
 const dust = V();
 const hazardFlame = new THREE.ConeGeometry(1, 1, 6);
@@ -49,7 +49,6 @@ export function buildStage(scene, sun) {
   state.hazards = [];
   state.hazardLights = [];
   state.hazardLightTargets = [];
-  state.survivors = [];
 
   const stage = state.stage;
   const stageIndex = state.stageIndex;
@@ -262,17 +261,7 @@ export function buildStage(scene, sun) {
     state.hazardLightTargets.push(-1);
   }
 
-  state.gate = group(scenery, 0, 0, -len);
-  box(state.gate, 0x465048, 0, 2.45, 0, 14.2, 4.9, .55);
-  for (const x of [-7.5, 7.5]) box(scenery, 0x515d49, x, 3.2, -len, .9, 6.4, 1.6);
-  box(scenery, 0x737458, 0, 6.2, -len, 15.7, .7, 1.6);
-
-  for (let i = 0; i < 5; i++) {
-    const civilian = person(scenery, -4 + i * 2, 1, -len - 5 - i % 2, 0x52627b);
-    const hand = group(civilian, .32, .18, 0);
-    box(hand, 0xa8896a, 0, .22, 0, .14, .46, .15);
-    state.survivors.push(hand);
-  }
+  state.gate = buildCheckpoint(scenery, len);
 }
 
 export function updateHazards(dt) {

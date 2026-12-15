@@ -243,6 +243,8 @@ export function updateEnemies(dt, scene) {
     const p = e.root.position;
     p.addScaledVector(e.push, dt);
     e.push.multiplyScalar(Math.exp(-7 * dt));
+    const exclusionZ = -state.stage.length + 5.5;
+    p.z = Math.max(p.z, exclusionZ);
     fadeEnemy(e, dt);
     if (e.state !== 'alive') continue;
     if (p.z > body.position.z + 20) {
@@ -252,6 +254,10 @@ export function updateEnemies(dt, scene) {
     const dx = body.position.x - p.x;
     const dz = body.position.z - p.z;
     const d = Math.hypot(dx, dz);
+    if (body.position.z < exclusionZ) {
+      walk(e, dx, exclusionZ - p.z, e.speed, dt);
+      continue;
+    }
     if (d < 4.5) state.crowd++;
     if (d > 2.5) {
       e.attack = .10;

@@ -7,6 +7,7 @@ import { updateBoss, updateRocks } from '../entities/bosses.js';
 import { updatePickups } from '../entities/pickups.js';
 import { message } from '../ui.js';
 import { finishStage, fail } from '../ui/screens.js';
+import { updateCheckpoint } from '../world/checkpoint.js';
 
 export function tick() {
   state.previous.set(body.position.x, 0, body.position.z);
@@ -63,10 +64,7 @@ export function tick() {
   }
 
   updatePickups(STEP);
-  if (state.bossBeaten) state.gate.position.y = Math.min(6, state.gate.position.y + STEP * 5);
-  state.survivors.forEach((arm, i) => {
-    arm.rotation.z = -.38 + .55 * Math.sin(state.elapsed * 6 + i);
-  });
+  updateCheckpoint(STEP);
 
   if (state.bossBeaten && body.position.z <= -state.stage.length) {
     finishStage();
