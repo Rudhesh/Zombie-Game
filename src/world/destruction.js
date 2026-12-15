@@ -43,8 +43,15 @@ export function buildStage(scene, sun) {
   const bridge = (d) => stageIndex === 1 && d > len * .28 && d < len * .73;
   const lane = [];
   const curbs = [];
+  const roadEdges = [];
+  const sidewalks = [];
   const walls = [];
   const windows = [];
+  const windowLights = [];
+  const buildingTrim = [];
+  const roofProps = [];
+  const balconies = [];
+  const trimColor = new THREE.Color(stage.wall).lerp(new THREE.Color(0xffffff), .2).getHex();
 
   scene.background.setHex(stage.sky);
   scene.fog.color.setHex(stage.sky);
@@ -86,7 +93,20 @@ export function buildStage(scene, sun) {
   for (let d = -40; d < len + 60; d += 10) {
     lane.push([0, .015, -d, .16, .025, 4]);
     const h = bridge(d) ? .9 : stageIndex === 2 ? .48 : .24;
-    for (const s of [-1, 1]) curbs.push([s * 8.25, h / 2, -d, .48, h, 9.85]);
+    for (const s of [-1, 1]) {
+      curbs.push([s * 8.25, h / 2, -d, .48, h, 9.85]);
+      roadEdges.push([s * 7.72, .014, -d, .075, .025, 9.85]);
+      if (!bridge(d)) sidewalks.push([s * 10.55, 0, -d, 3.65, .22, 9.85]);
+    }
+  }
+
+  for (let d = 48; d < len - 20; d += 62) {
+    const x = (rng() < .5 ? -1 : 1) * (1.2 + rng() * 4.8);
+    const z = -d;
+    const crack = box(scenery, 0x24272b, x, .006, z, .12 + rng() * .16, .012, 1.6 + rng() * 1.8);
+    crack.rotation.y = rng() * .5 - .25;
+    const branch = box(scenery, 0x292d30, x - .5 + rng(), .008, z + .2, 1 + rng(), .012, .1);
+    branch.rotation.y = rng() * .8 - .4;
   }
 
   for (let d = -20; d < len - 38; d += stageIndex === 0 ? 18 : 34) {
@@ -99,11 +119,57 @@ export function buildStage(scene, sun) {
       const h = lerp(stage.height[0], stage.height[1], rng());
       const x = s * (12 + w / 2 + 4 * rng());
       const z = -d;
-      const owned = [];
+      const owned = { windows: [], windowLights: [], buildingTrim: [], roofProps: [], balconies: [] };
       walls.push([x, h / 2, z, w, h, 10]);
       for (let y = 2; y < h - .5; y += 3) {
-        owned.push(windows.length);
-        windows.push([x - s * w / 2, y, z, .08, 1.05, 6]);
+        const face = x - s * (w / 2 + .03);
+        owned.windows.push(windows.length);
+        windows.push([face, y, z, .08, 1.05, 6]);
+        for (const row of [
+          [face - s * .06, y + .57, z, .08, .08, 6.25],
+          [face - s * .06, y - .57, z, .08, .08, 6.25],
+          [face - s * .06, y, z - 3.08, .08, 1.2, .08],
+          [face - s * .06, y, z + 3.08, .08, 1.2, .08],
+          [face - s * .06, y, z, .08, 1.05, .08],
+        ]) {
+          owned.buildingTrim.push(buildingTrim.length);
+          buildingTrim.push(row);
+        }
+        if (rng() < .16) {
+          owned.windowLights.push(windowLights.length);
+          windowLights.push([face - s * .11, y, z, .045, .48, 1.15]);
+        }
+      }
+      for (const zOffset of [-4.78, 4.78]) {
+        owned.buildingTrim.push(buildingTrim.length);
+        buildingTrim.push([x - s * (w / 2 + .08), h / 2, z + zOffset, .16, h, .2]);
+      }
+      for (let y = 3; y < h; y += 3) {
+        owned.buildingTrim.push(buildingTrim.length);
+        buildingTrim.push([x - s * (w / 2 + .08), y, z, .16, .12, 9.9]);
+      }
+      owned.buildingTrim.push(buildingTrim.length);
+      buildingTrim.push([x, h + .08, z, w + .35, .2, 10.35]);
+      owned.roofProps.push(roofProps.length);
+      roofProps.push([x + (rng() - .5) * w * .5, h + .38, z + (rng() - .5) * 5, .9, .56, .8]);
+      if (rng() > .48) {
+        owned.roofProps.push(roofProps.length);
+        roofProps.push([x + (rng() - .5) * w * .55, h + .22, z + (rng() - .5) * 6, 1.2, .24, .65]);
+      }
+      if (h > 7 && rng() < .38) {
+        const level = Math.min(5, h - 1);
+        const face = x - s * (w / 2 + .03);
+        for (const row of [
+          [face - s * .42, level - .48, z, .9, .12, 3.8],
+          [face - s * .86, level - .2, z, .08, .08, 3.8],
+          [face - s * .42, level - .2, z - 1.88, .9, .08, .08],
+          [face - s * .42, level - .2, z + 1.88, .9, .08, .08],
+          [face - s * .86, level - .34, z - 1.8, .08, .36, .08],
+          [face - s * .86, level - .34, z + 1.8, .08, .36, .08],
+        ]) {
+          owned.balconies.push(balconies.length);
+          balconies.push(row);
+        }
       }
       state.towers.push({
         x,
@@ -128,8 +194,16 @@ export function buildStage(scene, sun) {
 
   batch(scenery, 0xb8a87e, lane);
   batch(scenery, 0x827c72, curbs);
+  batch(scenery, 0xd1c4a0, roadEdges);
+  batch(scenery, 0x8e887c, sidewalks);
   state.wallBatch = batch(scenery, stage.wall, walls);
   state.windowBatch = batch(scenery, 0x30363b, windows);
+  state.buildingBatches = [
+    { key: 'windowLights', mesh: batch(scenery, 0xb89c62, windowLights) },
+    { key: 'buildingTrim', mesh: batch(scenery, trimColor, buildingTrim) },
+    { key: 'roofProps', mesh: batch(scenery, 0x77766f, roofProps) },
+    { key: 'balconies', mesh: batch(scenery, 0x4e504d, balconies) },
+  ];
 
   for (let i = 0; i < stage.obstacles; i++) {
     const z = -(105 + i * (len - 240) / stage.obstacles + 12 * rng());
@@ -160,8 +234,12 @@ export function destroyTower(t, i) {
   t.gone = true;
   state.wallBatch.setMatrixAt(i, hiddenMatrix);
   state.wallBatch.instanceMatrix.needsUpdate = true;
-  for (const j of t.owned) state.windowBatch.setMatrixAt(j, hiddenMatrix);
+  for (const j of t.owned.windows) state.windowBatch.setMatrixAt(j, hiddenMatrix);
   state.windowBatch.instanceMatrix.needsUpdate = true;
+  for (const detail of state.buildingBatches) {
+    for (const j of t.owned[detail.key]) detail.mesh.setMatrixAt(j, hiddenMatrix);
+    detail.mesh.instanceMatrix.needsUpdate = true;
+  }
 
   for (let n = 0; n < 6; n++) {
     const p = take(state.debris);

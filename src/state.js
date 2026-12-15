@@ -54,6 +54,7 @@ export const state = {
   obstacles: [],
   wallBatch: null,
   windowBatch: null,
+  buildingBatches: [],
   gate: null,
   survivors: [],
   bossStarted: false,
